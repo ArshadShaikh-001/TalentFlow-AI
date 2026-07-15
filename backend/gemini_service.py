@@ -1,7 +1,7 @@
-"""Google Gemini resume parsing service.
+"""Google Gemini parsing service.
 
-The module provides a single public function, parse_resume(text), that sends a
-resume transcript to Gemini and returns a validated structured payload.
+The module provides public functions for parsing resumes and job descriptions
+into validated structured payloads.
 """
 
 from __future__ import annotations
@@ -37,6 +37,23 @@ _PROMPT_TEMPLATE = (
     "Resume text:\n{text}"
 )
 
+_JOB_PROMPT_TEMPLATE = (
+    "You are an expert ATS job description parser.\n\n"
+    "Return ONLY valid JSON.\n\n"
+    "Return exactly this schema:\n\n"
+    '{{\n'
+    '    "job_title":"",\n'
+    '    "required_skills":[],\n'
+    '    "minimum_experience":0,\n'
+    '    "education":"",\n'
+    '    "description":""\n'
+    '}}\n\n'
+    "Do not explain anything.\n"
+    "Do not use markdown.\n"
+    "Return JSON only.\n\n"
+    "Job description text:\n{text}"
+)
+
 _client: genai.Client | None = None
 
 
@@ -63,6 +80,12 @@ def _build_prompt(text: str) -> str:
     """Render the extraction prompt with the supplied resume text."""
 
     return _PROMPT_TEMPLATE.format(text=text)
+
+
+def _build_job_prompt(text: str) -> str:
+    """Render the extraction prompt with the supplied job description text."""
+
+    return _JOB_PROMPT_TEMPLATE.format(text=text)
 
 
 def _strip_code_fences(payload: str) -> str:
@@ -154,17 +177,57 @@ def _parse_response_text(response_text: str) -> dict[str, Any]:
     return _validate_resume_payload(parsed_json)
 
 
-def parse_resume(text: str) -> dict[str, Any]:
-    """Extract structured resume data from plain text using Gemini."""
+def _validate_job_payload(payload: Any) -> dict[str, Any]:
+    """Validate the parsed Gemini response against the job schema."""
 
-    if not text or not text.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Resume text is empty",
-        )
+    if not isinstance(payload, dict):
+        raise ValueError("Expected a JSON object")
+
+    required_fields = {
+        "job_title": str,
+        "required_skills": list,
+        "minimum_experience": int,
+        "education": str,
+        "description": str,
+    }
+
+    validated: dict[str, Any] = {}
+    for field_name, expected_type in required_fields.items():
+        if field_name not in payload:
+            raise ValueError(f"Missing required field: {field_name}")
+
+        value = payload[field_name]
+        if expected_type is int:
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"Field {field_name} must be an integer")
+            validated[field_name] = value
+            continue
+
+        if not isinstance(value, expected_type):
+            raise ValueError(f"Field {field_name} has an invalid type")
+        validated[field_name] = value
+
+    return validated
+
+
+def _parse_job_response_text(response_text: str) -> dict[str, Any]:
+    """Parse and validate the raw Gemini job response text."""
+
+    cleaned_text = _strip_code_fences(response_text)
+    cleaned_text = _extract_json_object(cleaned_text)
+    parsed_json = json.loads(cleaned_text)
+    return _validate_job_payload(parsed_json)
+
+
+def _generate_structured_response(
+    text: str,
+    prompt_builder: Any,
+    parser: Any,
+) -> dict[str, Any]:
+    """Run a Gemini request with one retry if the response cannot be parsed."""
 
     client = _get_client()
-    prompt = _build_prompt(text=text)
+    prompt = prompt_builder(text)
     last_error: Exception | None = None
 
     for attempt in range(2):
@@ -178,7 +241,7 @@ def parse_resume(text: str) -> dict[str, Any]:
             if not response_text:
                 raise ValueError("Gemini returned an empty response")
 
-            return _parse_response_text(response_text)
+            return parser(response_text)
         except (json.JSONDecodeError, ValueError) as exc:
             last_error = exc
             if attempt == 1:
@@ -191,3 +254,31 @@ def parse_resume(text: str) -> dict[str, Any]:
         status_code=status.HTTP_502_BAD_GATEWAY,
         detail=f"Gemini Debug: {repr(last_error)}",
     ) from last_error
+
+
+def parse_resume(text: str) -> dict[str, Any]:
+    """Extract structured resume data from plain text using Gemini."""
+
+    if not text or not text.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Resume text is empty",
+        )
+
+    return _generate_structured_response(text, _build_prompt, _parse_response_text)
+
+
+def parse_job_description(text: str) -> dict[str, Any]:
+    """Extract structured job description data from plain text using Gemini."""
+
+    if not text or not text.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Job description text is empty",
+        )
+
+    return _generate_structured_response(
+        text,
+        _build_job_prompt,
+        _parse_job_response_text,
+    )

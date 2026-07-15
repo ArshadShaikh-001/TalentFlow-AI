@@ -13,8 +13,13 @@ class JobDescription(Base):
 
 	id = Column(Integer, primary_key=True, index=True)
 	title = Column(String(255), nullable=False)
+	job_title = Column(String(255), nullable=False)
 	raw_text = Column(Text, nullable=False)
 	required_skills = Column(JSON, nullable=False)
+	minimum_experience = Column(Integer, nullable=False)
+	education = Column(Text, nullable=False)
+	description = Column(Text, nullable=False)
+	created_at = Column(DateTime, nullable=False, server_default=func.now())
 
 
 class Candidate(Base):
