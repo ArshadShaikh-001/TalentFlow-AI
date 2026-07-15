@@ -1,30 +1,64 @@
 import RankingRow from './RankingRow';
 
-const columns = ['Rank', 'Candidate Name', 'Overall Score', 'Skill Match %', 'Matched Skills', 'Missing Skills'];
+const columns = [
+    '',
+    'Rank',
+    'Candidate Name',
+    'Overall Score',
+    'Skill Match %',
+    'Matched Skills',
+    'Missing Skills',
+];
 
-export default function RankingTable({ rankedCandidates }) {
+export default function RankingTable({
+    rankedCandidates,
+    selectedCandidates,
+    onToggleCandidate,
+    onToggleAll,
+}) {
 	return (
 		<div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 			<div className="overflow-x-auto">
 				<table className="min-w-full divide-y divide-slate-200">
 					<thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur">
 						<tr>
-							{columns.map((column) => (
-								<th
-									key={column}
-									scope="col"
-									className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.16em] text-slate-500"
-								>
-									{column}
-								</th>
-							))}
-						</tr>
+
+    <th className="px-4 py-3">
+        <input
+            type="checkbox"
+            checked={
+                rankedCandidates.length > 0 &&
+                selectedCandidates.length === rankedCandidates.length
+            }
+            onChange={onToggleAll}
+            className="h-4 w-4 rounded border-slate-300 text-sky-600"
+        />
+    </th>
+
+    {columns.slice(1).map((column) => (
+        <th
+            key={column}
+            scope="col"
+            className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.16em] text-slate-500"
+        >
+            {column}
+        </th>
+    ))}
+
+</tr>
 					</thead>
 					<tbody className="divide-y divide-slate-200">
-						{rankedCandidates.map((candidate) => (
-							<RankingRow key={candidate.candidate_id} candidate={candidate} />
-						))}
-					</tbody>
+    {rankedCandidates.map((candidate) => (
+        <RankingRow
+            key={candidate.candidate_id}
+            candidate={candidate}
+            selected={selectedCandidates.includes(candidate.candidate_id)}
+            onToggle={() =>
+                onToggleCandidate(candidate.candidate_id)
+            }
+        />
+    ))}
+</tbody>
 				</table>
 			</div>
 		</div>

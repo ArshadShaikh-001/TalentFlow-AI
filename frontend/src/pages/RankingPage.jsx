@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-
+import * as XLSX from "xlsx";
 import EmptyState from '../components/candidates/EmptyState';
 import LoadingSpinner from '../components/candidates/LoadingSpinner';
 import RankingTable from '../components/ranking/RankingTable';
@@ -10,6 +10,7 @@ export default function RankingPage() {
 	const [jobs, setJobs] = useState([]);
 	const [selectedJobId, setSelectedJobId] = useState('');
 	const [rankedCandidates, setRankedCandidates] = useState([]);
+	const [selectedCandidates, setSelectedCandidates] = useState([]);
 	const [isJobsLoading, setIsJobsLoading] = useState(true);
 	const [isRankingLoading, setIsRankingLoading] = useState(false);
 	const [jobsError, setJobsError] = useState('');
@@ -106,9 +107,73 @@ export default function RankingPage() {
 	);
 
 	const handleJobChange = (event) => {
-		setSelectedJobId(event.target.value);
-	};
+    setSelectedCandidates([]);
+    setSelectedJobId(event.target.value);
+};
+const toggleCandidate = (candidateId) => {
+    setSelectedCandidates((previous) =>
+        previous.includes(candidateId)
+            ? previous.filter((id) => id !== candidateId)
+            : [...previous, candidateId]
+    );
+};
 
+const toggleAllCandidates = () => {
+    if (selectedCandidates.length === rankedCandidates.length) {
+        setSelectedCandidates([]);
+        return;
+    }
+
+    setSelectedCandidates(
+        rankedCandidates.map((candidate) => candidate.candidate_id)
+    );
+};
+
+const exportRankingReport = () => {
+    const selectedData = rankedCandidates.filter(candidate =>
+        selectedCandidates.includes(candidate.candidate_id)
+    );
+
+    if (selectedData.length === 0) {
+        alert("Please select at least one candidate.");
+        return;
+    }
+
+    const excelData = selectedData.map(candidate => ({
+        Rank: candidate.rank,
+        "Candidate Name": candidate.name,
+        "ATS Score (%)": candidate.overall_score,
+        "Skill Match (%)": candidate.skill_match_percentage,
+        "Matched Skills": candidate.matched_skills.join("\n"),
+        "Missing Skills": candidate.missing_skills.join("\n"),
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+
+    worksheet["!cols"] = [
+        { wch: 8 },
+        { wch: 30 },
+        { wch: 15 },
+        { wch: 18 },
+        { wch: 45 },
+        { wch: 45 },
+    ];
+
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+        workbook,
+        worksheet,
+        "Ranking Report"
+    );
+
+    const fileName =
+        `TalentFlow_Ranking_Report_${
+            new Date().toISOString().slice(0, 10)
+        }.xlsx`;
+
+    XLSX.writeFile(workbook, fileName);
+};
 	return (
 		<section className="space-y-6">
 			<div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 via-slate-800 to-sky-900 px-6 py-6 text-white shadow-sm">
@@ -156,7 +221,54 @@ export default function RankingPage() {
 					</div>
 				) : null}
 			</div>
+				{selectedCandidates.length > 0 && (
+    <div className="rounded-2xl border border-sky-200 bg-sky-50 p-5 shadow-sm">
 
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+
+            <div>
+
+                <h2 className="text-lg font-semibold text-sky-800">
+                    Selected : {selectedCandidates.length} of {rankedCandidates.length} Candidates
+                </h2>
+
+                <p className="mt-1 text-sm text-sky-700">
+                    Export the selected candidates or remove them from the database.
+                </p>
+
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+
+               <button
+    type="button"
+    onClick={exportRankingReport}
+                    className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                >
+                    📄 Export Selected Student Report
+                </button>
+
+                <button
+                    type="button"
+                    className="rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
+                >
+                    🗑 Delete Selected
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setSelectedCandidates([])}
+                    className="rounded-xl border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                    Clear Selection
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+)}
 			{isJobsLoading ? (
 				<LoadingSpinner />
 			) : jobsError ? (
@@ -174,7 +286,12 @@ export default function RankingPage() {
 			) : rankedCandidates.length === 0 ? (
 				<EmptyState message="No ranked candidates available." />
 			) : (
-				<RankingTable rankedCandidates={rankedCandidates} />
+				<RankingTable
+    rankedCandidates={rankedCandidates}
+    selectedCandidates={selectedCandidates}
+    onToggleCandidate={toggleCandidate}
+    onToggleAll={toggleAllCandidates}
+/>
 			)}
 		</section>
 	);

@@ -16,9 +16,22 @@ function formatCreatedDate(createdAt) {
 	}).format(date);
 }
 
-export default function CandidateRow({ candidate, onView }) {
+export default function CandidateRow({
+    candidate,
+    selected,
+    onToggle,
+    onView,
+}) {
 	return (
 		<tr className="transition-colors odd:bg-slate-50/80 even:bg-white hover:bg-sky-50/60">
+			<td className="px-4 py-4">
+    <input
+        type="checkbox"
+        checked={selected}
+        onChange={onToggle}
+        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+    />
+</td>
 			<td className="whitespace-nowrap px-4 py-4 text-sm font-medium text-slate-900">{candidate.id}</td>
 			<td className="px-4 py-4 text-sm text-slate-700">{candidate.name}</td>
 			<td className="px-4 py-4 text-sm text-slate-600">{candidate.email}</td>

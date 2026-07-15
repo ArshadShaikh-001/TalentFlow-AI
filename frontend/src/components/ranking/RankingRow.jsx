@@ -40,13 +40,25 @@ function getMedal(rank) {
 	}
 }
 
-export default function RankingRow({ candidate }) {
+export default function RankingRow({
+    candidate,
+    selected,
+    onToggle,
+}) {
 	const medal = getMedal(candidate.rank);
 	const score = Math.max(0, Math.min(100, Number(candidate.overall_score) || 0));
 	const skillMatch = Number(candidate.skill_match_percentage) || 0;
 
 	return (
 		<tr className="transition-colors odd:bg-slate-50/80 even:bg-white hover:bg-sky-50/60 align-top">
+			<td className="px-4 py-4">
+    <input
+        type="checkbox"
+        checked={selected}
+        onChange={onToggle}
+        className="h-4 w-4 rounded border-slate-300 text-sky-600"
+    />
+</td>
 			<td className="whitespace-nowrap px-4 py-4 text-sm font-medium text-slate-900">
 				<div className="flex items-center gap-2">
 					{medal.icon ? <medal.icon className={medal.tone} aria-hidden="true" /> : null}
