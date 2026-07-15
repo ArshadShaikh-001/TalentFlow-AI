@@ -6,6 +6,8 @@ The app currently only initializes the database on startup.
 from fastapi import FastAPI
 
 from .database import init_db
+from .read_service import candidate_router as candidate_read_router
+from .read_service import job_router as job_read_router
 from .matching_service import router as matching_router
 from .ranking_service import router as ranking_router
 from .parser import router as parser_router
@@ -14,6 +16,8 @@ from .upload import router as upload_router
 app = FastAPI(title="TalentFlow AI", version="0.1.0")
 app.include_router(upload_router)
 app.include_router(parser_router)
+app.include_router(candidate_read_router)
+app.include_router(job_read_router)
 app.include_router(matching_router)
 app.include_router(ranking_router)
 
