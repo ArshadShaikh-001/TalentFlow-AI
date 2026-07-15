@@ -11,3 +11,13 @@ export const fetchCandidateById = async (candidateId) => {
 };
 
 export const createCandidate = (candidatePayload) => api.post('/candidates', candidatePayload);
+
+export const deleteCandidates = async (candidateIds) => {
+	const response = await api.delete('/candidates/bulk', {
+		data: {
+			candidate_ids: candidateIds,
+		},
+	});
+
+	return response.data;
+};

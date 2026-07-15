@@ -1,65 +1,77 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
+import toast from "react-hot-toast";
+import ConfirmDeleteModal from "../components/common/ConfirmDeleteModal";
 import EmptyState from '../components/candidates/EmptyState';
 import CandidateTable from '../components/candidates/CandidateTable';
 import LoadingSpinner from '../components/candidates/LoadingSpinner';
-import { fetchCandidates } from '../services/candidateService';
+import {
+	fetchCandidates,
+	deleteCandidates,
+} from '../services/candidateService';
 import { DATA_REFRESH_EVENT } from '../utils/dataRefresh';
 
 export default function CandidatesPage() {
 	const navigate = useNavigate();
 	const [candidates, setCandidates] = useState([]);
 	const [selectedCandidates, setSelectedCandidates] = useState([]);
+	const [showDeleteModal, setShowDeleteModal] = useState(false);
+	const [deleteLoading, setDeleteLoading] = useState(false);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [sortBy, setSortBy] = useState('name-asc');
 	const [experienceFilter, setExperienceFilter] = useState('all');
 	const [isLoading, setIsLoading] = useState(true);
 	const [errorMessage, setErrorMessage] = useState('');
 
-	useEffect(() => {
-		let isActive = true;
+	const loadCandidates = async () => {
+	try {
+		setIsLoading(true);
+		setErrorMessage("");
 
-		const loadCandidates = async () => {
-			try {
-				setIsLoading(true);
-				setErrorMessage('');
+		const candidateList = await fetchCandidates();
 
-				const candidateList = await fetchCandidates();
+		setCandidates(
+			Array.isArray(candidateList)
+				? candidateList
+				: []
+		);
 
-				if (!isActive) {
-					return;
-				}
+	} catch (error) {
 
-				setCandidates(Array.isArray(candidateList) ? candidateList : []);
-			} catch (error) {
-				if (!isActive) {
-					return;
-				}
+		const apiMessage =
+			error?.response?.data?.detail;
 
-				const apiMessage = error?.response?.data?.detail;
-				setErrorMessage(apiMessage || 'Unable to load candidates right now. Please try again.');
-				setCandidates([]);
-			} finally {
-				if (isActive) {
-					setIsLoading(false);
-				}
-			}
-		};
+		setErrorMessage(
+			apiMessage ||
+			"Unable to load candidates right now."
+		);
 
+		setCandidates([]);
+
+	} finally {
+		setIsLoading(false);
+	}
+};
+useEffect(() => {
+	loadCandidates();
+
+	const handleDataRefresh = () => {
 		loadCandidates();
+	};
 
-		const handleDataRefresh = () => {
-			loadCandidates();
-		};
+	window.addEventListener(
+		DATA_REFRESH_EVENT,
+		handleDataRefresh
+	);
 
-		window.addEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
+	return () => {
+		window.removeEventListener(
+			DATA_REFRESH_EVENT,
+			handleDataRefresh
+		);
+	};
 
-		return () => {
-			isActive = false;
-			window.removeEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
-		};
-	}, []);
+}, []);
 
 	const filteredCandidates = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -152,6 +164,44 @@ const toggleAllCandidates = () => {
     setSelectedCandidates(
         filteredCandidates.map((candidate) => candidate.id)
     );
+};
+
+const handleDeleteCandidates = async () => {
+
+	try {
+
+		setDeleteLoading(true);
+
+		await deleteCandidates(
+			selectedCandidates
+		);
+
+		setShowDeleteModal(false);
+
+		setSelectedCandidates([]);
+
+		await loadCandidates();
+
+		toast.success(
+    `${selectedCandidates.length} candidate(s) deleted successfully.`
+);
+
+	} catch (error) {
+
+		const apiMessage =
+			error?.response?.data?.detail;
+
+		toast.error(
+    apiMessage ||
+    "Unable to delete candidates."
+);
+
+	} finally {
+
+		setDeleteLoading(false);
+
+	}
+
 };
 	return (
 		<section className="space-y-6">
@@ -275,6 +325,7 @@ const toggleAllCandidates = () => {
 
             <button
                 type="button"
+				onClick={() => setShowDeleteModal(true)}
                 className="rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
             >
                 🗑 Delete Selected
@@ -317,6 +368,14 @@ const toggleAllCandidates = () => {
     }
 />
 			)}
+
+			<ConfirmDeleteModal
+	open={showDeleteModal}
+	count={selectedCandidates.length}
+	loading={deleteLoading}
+	onCancel={() => setShowDeleteModal(false)}
+	onConfirm={handleDeleteCandidates}
+/>
 		</section>
 	);
 }

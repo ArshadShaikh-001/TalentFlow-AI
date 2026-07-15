@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
+import ConfirmDeleteModal from "../components/common/ConfirmDeleteModal";
+import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
 import EmptyState from '../components/candidates/EmptyState';
 import LoadingSpinner from '../components/candidates/LoadingSpinner';
 import RankingTable from '../components/ranking/RankingTable';
 import { fetchJobs } from '../services/jobService';
 import { fetchRankedCandidates } from '../services/rankingService';
+import { deleteCandidates } from "../services/candidateService";
 
 export default function RankingPage() {
 	const [jobs, setJobs] = useState([]);
 	const [selectedJobId, setSelectedJobId] = useState('');
+	const [showDeleteModal, setShowDeleteModal] = useState(false);
+	const [deleteLoading, setDeleteLoading] = useState(false);
 	const [rankedCandidates, setRankedCandidates] = useState([]);
 	const [selectedCandidates, setSelectedCandidates] = useState([]);
 	const [isJobsLoading, setIsJobsLoading] = useState(true);
@@ -56,56 +61,48 @@ export default function RankingPage() {
 			isActive = false;
 		};
 	}, []);
-
-	useEffect(() => {
-		if (!selectedJobId) {
-			setRankedCandidates([]);
-			setRankingError('');
-			setIsRankingLoading(false);
-			return;
-		}
-
-		let isActive = true;
-
-		const loadRanking = async () => {
-			try {
-				setIsRankingLoading(true);
-				setRankingError('');
-
-				const rankingList = await fetchRankedCandidates(selectedJobId);
-
-				if (!isActive) {
-					return;
-				}
-
-				setRankedCandidates(Array.isArray(rankingList) ? rankingList : []);
-			} catch (error) {
-				if (!isActive) {
-					return;
-				}
-
-				const apiMessage = error?.response?.data?.detail;
-				setRankingError(apiMessage || 'Unable to load ranking data right now. Please try again.');
-				setRankedCandidates([]);
-			} finally {
-				if (isActive) {
-					setIsRankingLoading(false);
-				}
-			}
-		};
-
-		loadRanking();
-
-		return () => {
-			isActive = false;
-		};
-	}, [selectedJobId]);
+useEffect(() => {
+    loadRanking();
+}, [selectedJobId]);
 
 	const selectedJob = useMemo(
 		() => jobs.find((job) => String(job.id) === String(selectedJobId)),
 		[jobs, selectedJobId],
 	);
 
+	const loadRanking = async () => {
+    if (!selectedJobId) {
+        setRankedCandidates([]);
+        setRankingError("");
+        return;
+    }
+
+    try {
+        setIsRankingLoading(true);
+        setRankingError("");
+
+        const rankingList =
+            await fetchRankedCandidates(selectedJobId);
+
+        setRankedCandidates(
+            Array.isArray(rankingList)
+                ? rankingList
+                : []
+        );
+    } catch (error) {
+        const apiMessage =
+            error?.response?.data?.detail;
+
+        setRankingError(
+            apiMessage ||
+            "Unable to load ranking data right now."
+        );
+
+        setRankedCandidates([]);
+    } finally {
+        setIsRankingLoading(false);
+    }
+};
 	const handleJobChange = (event) => {
     setSelectedCandidates([]);
     setSelectedJobId(event.target.value);
@@ -173,6 +170,36 @@ const exportRankingReport = () => {
         }.xlsx`;
 
     XLSX.writeFile(workbook, fileName);
+};
+
+const handleDeleteCandidates = async () => {
+    try {
+        setDeleteLoading(true);
+
+        await deleteCandidates(selectedCandidates);
+
+        await loadRanking();
+
+        setShowDeleteModal(false);
+        setSelectedCandidates([]);
+
+        toast.success(
+            selectedCandidates.length === 1
+                ? "Candidate deleted successfully."
+                : `${selectedCandidates.length} candidates deleted successfully.`
+        );
+
+    } catch (error) {
+        const apiMessage =
+            error?.response?.data?.detail;
+
+        toast.error(
+            apiMessage ||
+            "Unable to delete candidates."
+        );
+    } finally {
+        setDeleteLoading(false);
+    }
 };
 	return (
 		<section className="space-y-6">
@@ -250,6 +277,7 @@ const exportRankingReport = () => {
 
                 <button
                     type="button"
+					onClick={() => setShowDeleteModal(true)}
                     className="rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
                 >
                     🗑 Delete Selected
@@ -293,6 +321,13 @@ const exportRankingReport = () => {
     onToggleAll={toggleAllCandidates}
 />
 			)}
+			<ConfirmDeleteModal
+    open={showDeleteModal}
+    count={selectedCandidates.length}
+    loading={deleteLoading}
+    onCancel={() => setShowDeleteModal(false)}
+    onConfirm={handleDeleteCandidates}
+/>
 		</section>
 	);
 }
