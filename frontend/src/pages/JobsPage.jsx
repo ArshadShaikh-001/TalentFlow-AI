@@ -5,6 +5,7 @@ import EmptyState from '../components/candidates/EmptyState';
 import LoadingSpinner from '../components/candidates/LoadingSpinner';
 import JobTable from '../components/jobs/JobTable';
 import { fetchJobs } from '../services/jobService';
+import { DATA_REFRESH_EVENT } from '../utils/dataRefresh';
 
 export default function JobsPage() {
 	const navigate = useNavigate();
@@ -44,8 +45,15 @@ export default function JobsPage() {
 
 		loadJobs();
 
+		const handleDataRefresh = () => {
+			loadJobs();
+		};
+
+		window.addEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
+
 		return () => {
 			isActive = false;
+			window.removeEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
 		};
 	}, []);
 

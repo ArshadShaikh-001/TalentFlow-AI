@@ -5,6 +5,7 @@ import EmptyState from '../components/candidates/EmptyState';
 import CandidateTable from '../components/candidates/CandidateTable';
 import LoadingSpinner from '../components/candidates/LoadingSpinner';
 import { fetchCandidates } from '../services/candidateService';
+import { DATA_REFRESH_EVENT } from '../utils/dataRefresh';
 
 export default function CandidatesPage() {
 	const navigate = useNavigate();
@@ -44,8 +45,15 @@ export default function CandidatesPage() {
 
 		loadCandidates();
 
+		const handleDataRefresh = () => {
+			loadCandidates();
+		};
+
+		window.addEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
+
 		return () => {
 			isActive = false;
+			window.removeEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
 		};
 	}, []);
 

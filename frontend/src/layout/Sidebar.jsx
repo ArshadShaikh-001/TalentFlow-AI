@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom';
-import { FiBarChart2, FiBriefcase, FiHome, FiSettings, FiUsers } from 'react-icons/fi';
+import { FiBarChart2, FiBriefcase, FiHome, FiSettings, FiUploadCloud, FiUsers } from 'react-icons/fi';
 
 const navItems = [
 	{ label: 'Dashboard', to: '/', icon: FiHome, end: true },
 	{ label: 'Candidates', to: '/candidates', icon: FiUsers },
 	{ label: 'Jobs', to: '/jobs', icon: FiBriefcase },
 	{ label: 'Ranking', to: '/ranking', icon: FiBarChart2 },
+	{ label: 'Upload', to: '/upload', icon: FiUploadCloud },
 	{ label: 'Settings', to: '/settings', icon: FiSettings },
 ];
 
