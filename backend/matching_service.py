@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
@@ -10,27 +9,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .database import SessionLocal
 from .models import Candidate, JobDescription
+from .skill_normalization import normalize_skill_list
 
 router = APIRouter(prefix="/match", tags=["Matching"])
-
-
-def _normalize_text(value: str) -> str:
-	"""Normalize text for case-insensitive comparisons."""
-
-	return " ".join(value.strip().lower().split())
-
-
-def _normalize_string_list(values: Iterable[Any]) -> list[str]:
-	"""Convert an iterable of values into a cleaned string list."""
-
-	cleaned_values: list[str] = []
-	for value in values:
-		if not isinstance(value, str):
-			raise ValueError("Expected a list of strings")
-		cleaned_value = value.strip()
-		if cleaned_value:
-			cleaned_values.append(cleaned_value)
-	return cleaned_values
 
 
 def _calculate_match_score(
@@ -44,25 +25,24 @@ def _calculate_match_score(
 	if not isinstance(job.required_skills, list):
 		raise ValueError("Job required_skills must be a list")
 
-	candidate_skills = _normalize_string_list(candidate.skills)
-	required_skills = _normalize_string_list(job.required_skills)
+	candidate_skills = normalize_skill_list(candidate.skills)
+	required_skills = normalize_skill_list(job.required_skills)
 
-	candidate_skill_set = {_normalize_text(skill) for skill in candidate_skills}
-	required_skill_map = {_normalize_text(skill): skill for skill in required_skills}
-	required_skill_set = set(required_skill_map)
+	candidate_skill_set = set(candidate_skills)
+	required_skill_set = set(required_skills)
 
 	matched_skill_keys = required_skill_set & candidate_skill_set
 	missing_skill_keys = required_skill_set - candidate_skill_set
 
 	matched_skills = [
-		required_skill_map[_normalize_text(skill)]
+		skill
 		for skill in required_skills
-		if _normalize_text(skill) in matched_skill_keys
+		if skill in matched_skill_keys
 	]
 	missing_skills = [
-		required_skill_map[_normalize_text(skill)]
+		skill
 		for skill in required_skills
-		if _normalize_text(skill) in missing_skill_keys
+		if skill in missing_skill_keys
 	]
 
 	total_required_skills = len(required_skills)
@@ -72,8 +52,8 @@ def _calculate_match_score(
 
 	experience_match = candidate.experience_years >= job.minimum_experience
 
-	candidate_education = _normalize_text(candidate.education or "")
-	job_education = _normalize_text(job.education or "")
+	candidate_education = " ".join((candidate.education or "").strip().lower().split())
+	job_education = " ".join((job.education or "").strip().lower().split())
 	education_match = bool(candidate_education and job_education) and (
 		candidate_education in job_education or job_education in candidate_education
 	)
