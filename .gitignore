@@ -1,0 +1,29 @@
+# ==========================
+# Python
+# ==========================
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+
+# Environment Variables
+.env
+
+# SQLite Database
+*.db
+
+# VS Code
+.vscode/
+
+# Node
+node_modules/
+dist/
+
+# Logs
+*.log
+
+# OS Files
+.DS_Store
+Thumbs.db
