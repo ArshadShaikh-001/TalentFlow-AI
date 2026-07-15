@@ -13,6 +13,7 @@ from pathlib import Path
 import fitz
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 
+from .candidate_service import save_candidate
 from .gemini_service import parse_resume
 
 router = APIRouter(prefix="/parser", tags=["Parser"])
@@ -69,7 +70,26 @@ async def parse_parser(upload: UploadFile = File(...)) -> dict[str, object]:
 				temp_file.write(chunk)
 
 		extracted_text = extract_resume_text(str(temp_path))
-		return parse_resume(extracted_text)
+		candidate_data = parse_resume(extracted_text)
+		resume_filename = Path(upload.filename).name if upload.filename else "resume.pdf"
+		saved_candidate = save_candidate(candidate_data, resume_filename)
+
+		return {
+			"message": "Candidate parsed successfully",
+			"candidate_id": saved_candidate.id,
+			"candidate": {
+				"id": saved_candidate.id,
+				"name": saved_candidate.name,
+				"email": saved_candidate.email,
+				"phone": saved_candidate.phone,
+				"education": saved_candidate.education,
+				"experience_years": saved_candidate.experience_years,
+				"skills": saved_candidate.skills,
+				"projects": saved_candidate.projects,
+				"resume_filename": saved_candidate.resume_filename,
+				"created_at": saved_candidate.created_at.isoformat() if saved_candidate.created_at else None,
+			},
+		}
 	except HTTPException:
 		raise
 	except Exception as exc:

@@ -1,21 +1,22 @@
-"""Database connection and session setup for SQLite.
+"""Database connection and session setup for SQLAlchemy."""
 
-This file keeps the MVP database layer simple and exposes:
-- the SQLAlchemy engine
-- a session factory
-- a dependency helper for FastAPI
-- a table creation helper for app startup
-"""
+from __future__ import annotations
 
+import os
+
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = "sqlite:///./talentflow.db"
+load_dotenv()
 
-engine = create_engine(
-	DATABASE_URL,
-	connect_args={"check_same_thread": False},
-)
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./talentflow.db")
+
+engine_kwargs: dict[str, object] = {}
+if DATABASE_URL.startswith("sqlite"):
+	engine_kwargs["connect_args"] = {"check_same_thread": False}
+
+engine = create_engine(DATABASE_URL, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()

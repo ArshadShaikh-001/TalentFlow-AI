@@ -1,9 +1,7 @@
-"""SQLAlchemy models for TalentFlow AI.
+"""SQLAlchemy models for TalentFlow AI."""
 
-The MVP stores job descriptions, candidates, and ranking results in SQLite.
-"""
-
-from sqlalchemy import Column, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy.sql import func
 
 from .database import Base
 
@@ -26,12 +24,14 @@ class Candidate(Base):
 
 	id = Column(Integer, primary_key=True, index=True)
 	name = Column(String(255), nullable=False)
-	email = Column(String(255), nullable=False, unique=True, index=True)
+	email = Column(String(255), nullable=False, index=True)
+	phone = Column(String(50), nullable=False)
+	education = Column(Text, nullable=False)
+	experience_years = Column(Integer, nullable=False)
 	skills = Column(JSON, nullable=False)
-	experience = Column(Text, nullable=True)
-	education = Column(Text, nullable=True)
-	projects = Column(JSON, nullable=True)
-	resume_path = Column(String(500), nullable=False)
+	projects = Column(JSON, nullable=False)
+	resume_filename = Column(String(500), nullable=False)
+	created_at = Column(DateTime, nullable=False, server_default=func.now())
 
 
 class Ranking(Base):
