@@ -2,6 +2,7 @@ export default function ConfirmDeleteModal({
     open,
     count,
     title = "Delete Candidates",
+    itemName = "candidate",
     loading = false,
     onCancel,
     onConfirm,
@@ -24,8 +25,8 @@ export default function ConfirmDeleteModal({
                     <div>
 
                         <h2 className="text-xl font-bold text-slate-800">
-                            Delete Candidates
-                        </h2>
+    {title}
+</h2>
 
                         <p className="text-sm text-slate-500">
                             This action cannot be undone.
@@ -43,7 +44,7 @@ export default function ConfirmDeleteModal({
 
                         <span className="font-bold text-red-600">
                             {" "}
-                            {count} candidate{count > 1 ? "s" : ""}
+                           {count} {itemName}{count > 1 ? "s" : ""}
                         </span>
 
                         .

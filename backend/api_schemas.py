@@ -30,3 +30,9 @@ class JobRead(BaseModel):
 	education: str
 	description: str
 	created_at: datetime
+
+class BulkDeleteRequest(BaseModel):
+	candidate_ids: list[int]
+
+class BulkDeleteJobsRequest(BaseModel):
+	job_ids: list[int]

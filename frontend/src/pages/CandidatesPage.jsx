@@ -372,6 +372,8 @@ const handleDeleteCandidates = async () => {
 			<ConfirmDeleteModal
 	open={showDeleteModal}
 	count={selectedCandidates.length}
+	title="Delete Candidates"
+	itemName="candidate"
 	loading={deleteLoading}
 	onCancel={() => setShowDeleteModal(false)}
 	onConfirm={handleDeleteCandidates}

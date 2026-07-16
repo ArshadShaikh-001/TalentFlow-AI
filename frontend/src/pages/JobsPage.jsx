@@ -341,11 +341,13 @@ const handleDeleteJobs = async () => {
 />
 			)}
 			<ConfirmDeleteModal
-    open={showDeleteModal}
-    count={selectedJobs.length}
-    loading={deleteLoading}
-    onCancel={() => setShowDeleteModal(false)}
-    onConfirm={handleDeleteJobs}
+	open={showDeleteModal}
+	count={selectedJobs.length}
+	title="Delete Jobs"
+	itemName="job"
+	loading={deleteLoading}
+	onCancel={() => setShowDeleteModal(false)}
+	onConfirm={handleDeleteJobs}
 />
 		</section>
 	);

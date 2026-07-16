@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
-
-from .api_schemas import CandidateRead, JobRead
+from .api_schemas import (
+	CandidateRead,
+	JobRead,
+	BulkDeleteRequest,
+	BulkDeleteJobsRequest,
+)
 from .database import SessionLocal
 from .models import Candidate, JobDescription
 
@@ -126,3 +130,169 @@ def get_job(job_id: int) -> JobRead:
 		) from exc
 	finally:
 		db.close()
+@job_router.delete(
+	"/bulk",
+	summary="Delete multiple jobs",
+)
+def bulk_delete_jobs(
+	request: BulkDeleteJobsRequest,
+):
+	db = SessionLocal()
+
+	try:
+		jobs = (
+			db.query(JobDescription)
+			.filter(
+				JobDescription.id.in_(
+					request.job_ids
+				)
+			)
+			.all()
+		)
+
+		deleted_count = len(jobs)
+
+		for job in jobs:
+			db.delete(job)
+
+		db.commit()
+
+		return {
+			"deleted_count": deleted_count,
+			"message": (
+				f"{deleted_count} job(s) "
+				"deleted successfully."
+			),
+		}
+
+	except SQLAlchemyError as exc:
+		db.rollback()
+
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to delete jobs.",
+		) from exc
+
+	finally:
+		db.close()
+@job_router.delete(
+	"/{job_id}",
+	summary="Delete one job",
+)
+def delete_job(job_id: int):
+	"""Delete a job description by ID."""
+
+	db = SessionLocal()
+
+	try:
+		job = db.get(JobDescription, job_id)
+
+		if job is None:
+			raise HTTPException(
+				status_code=status.HTTP_404_NOT_FOUND,
+				detail="Job description not found",
+			)
+
+		db.delete(job)
+		db.commit()
+
+		return {
+			"message": "Job deleted successfully.",
+		}
+
+	except HTTPException:
+		raise
+
+	except SQLAlchemyError as exc:
+		db.rollback()
+
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to delete job.",
+		) from exc
+
+	finally:
+		db.close()
+@candidate_router.delete(
+	"/bulk",
+	summary="Delete multiple candidates",
+)
+def bulk_delete_candidates(
+	request: BulkDeleteRequest,
+):
+	db = SessionLocal()
+
+	try:
+		candidates = (
+			db.query(Candidate)
+			.filter(
+				Candidate.id.in_(
+					request.candidate_ids
+				)
+			)
+			.all()
+		)
+
+		deleted_count = len(candidates)
+
+		for candidate in candidates:
+			db.delete(candidate)
+
+		db.commit()
+
+		return {
+			"deleted_count": deleted_count,
+			"message": (
+				f"{deleted_count} candidate(s) "
+				"deleted successfully."
+			),
+		}
+
+	except SQLAlchemyError as exc:
+		db.rollback()
+
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to delete candidates.",
+		) from exc
+
+	finally:
+		db.close()
+@candidate_router.delete(
+    "/{candidate_id}",
+    summary="Delete one candidate",
+)
+def delete_candidate(candidate_id: int):
+    """Delete a candidate by ID."""
+
+    db = SessionLocal()
+
+    try:
+        candidate = db.get(Candidate, candidate_id)
+
+        if candidate is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Candidate not found",
+            )
+
+        db.delete(candidate)
+        db.commit()
+
+        return {
+            "message": "Candidate deleted successfully.",
+        }
+
+    except HTTPException:
+        raise
+
+    except SQLAlchemyError as exc:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to delete candidate.",
+        ) from exc
+
+    finally:
+        db.close()
