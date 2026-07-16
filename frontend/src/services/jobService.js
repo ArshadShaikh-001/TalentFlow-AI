@@ -11,3 +11,13 @@ export const fetchJobById = async (jobId) => {
 };
 
 export const createJob = (jobPayload) => api.post('/jobs', jobPayload);
+
+export const deleteJobs = async (jobIds) => {
+	const response = await api.delete("/jobs/bulk", {
+		data: {
+			job_ids: jobIds,
+		},
+	});
+
+	return response.data;
+};

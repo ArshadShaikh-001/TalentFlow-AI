@@ -24,10 +24,25 @@ function formatRequiredSkills(requiredSkills) {
 	return requiredSkills.join(', ');
 }
 
-export default function JobRow({ job, onView }) {
+export default function JobRow({
+    job,
+    selected,
+    onToggle,
+    onView,
+}) {
 	return (
 		<tr className="transition-colors odd:bg-slate-50/80 even:bg-white hover:bg-sky-50/60">
-			<td className="whitespace-nowrap px-4 py-4 text-sm font-medium text-slate-900">{job.id}</td>
+			<td className="px-4 py-4">
+    <input
+        type="checkbox"
+        checked={selected}
+        onChange={onToggle}
+    />
+</td>
+
+<td className="whitespace-nowrap px-4 py-4 text-sm font-medium text-slate-900">
+    {job.id}
+</td>
 			<td className="px-4 py-4 text-sm text-slate-700">{job.title}</td>
 			<td className="px-4 py-4 text-sm text-slate-600">{job.education}</td>
 			<td className="px-4 py-4 text-sm text-slate-600">{formatRequiredSkills(job.required_skills)}</td>

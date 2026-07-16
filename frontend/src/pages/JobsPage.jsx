@@ -4,62 +4,78 @@ import { useNavigate } from 'react-router-dom';
 import EmptyState from '../components/candidates/EmptyState';
 import LoadingSpinner from '../components/candidates/LoadingSpinner';
 import JobTable from '../components/jobs/JobTable';
-import { fetchJobs } from '../services/jobService';
+import {
+    fetchJobs,
+    deleteJobs,
+} from '../services/jobService';
+import ConfirmDeleteModal from "../components/common/ConfirmDeleteModal";
+import toast from "react-hot-toast";
 import { DATA_REFRESH_EVENT } from '../utils/dataRefresh';
 
 export default function JobsPage() {
 	const navigate = useNavigate();
 	const [jobs, setJobs] = useState([]);
-
+	const [selectedJobs, setSelectedJobs] = useState([]);
+	const [showDeleteModal, setShowDeleteModal] = useState(false);
+	const [deleteLoading, setDeleteLoading] = useState(false);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [sortBy, setSortBy] = useState('title-asc');
 	const [experienceFilter, setExperienceFilter] = useState('all');
 	const [isLoading, setIsLoading] = useState(true);
 	const [errorMessage, setErrorMessage] = useState('');
 
-	useEffect(() => {
-		let isActive = true;
+const loadJobs = async () => {
+    try {
+        setIsLoading(true);
+        setErrorMessage("");
 
-		const loadJobs = async () => {
-			try {
-				setIsLoading(true);
-				setErrorMessage('');
+        const jobList = await fetchJobs();
 
-				const jobList = await fetchJobs();
+        setJobs(
+            Array.isArray(jobList)
+                ? jobList
+                : []
+        );
 
-				if (!isActive) {
-					return;
-				}
+    } catch (error) {
 
-				setJobs(Array.isArray(jobList) ? jobList : []);
-			} catch (error) {
-				if (!isActive) {
-					return;
-				}
+        const apiMessage =
+            error?.response?.data?.detail;
 
-				const apiMessage = error?.response?.data?.detail;
-				setErrorMessage(apiMessage || 'Unable to load jobs right now. Please try again.');
-				setJobs([]);
-			} finally {
-				if (isActive) {
-					setIsLoading(false);
-				}
-			}
-		};
+        setErrorMessage(
+            apiMessage ||
+            "Unable to load jobs right now. Please try again."
+        );
 
-		loadJobs();
+        setJobs([]);
 
-		const handleDataRefresh = () => {
-			loadJobs();
-		};
+    } finally {
 
-		window.addEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
+        setIsLoading(false);
 
-		return () => {
-			isActive = false;
-			window.removeEventListener(DATA_REFRESH_EVENT, handleDataRefresh);
-		};
-	}, []);
+    }
+};
+			useEffect(() => {
+
+    loadJobs();
+
+    const handleDataRefresh = () => {
+        loadJobs();
+    };
+
+    window.addEventListener(
+        DATA_REFRESH_EVENT,
+        handleDataRefresh
+    );
+
+    return () => {
+        window.removeEventListener(
+            DATA_REFRESH_EVENT,
+            handleDataRefresh
+        );
+    };
+
+}, []);
 
 	const filteredJobs = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -135,6 +151,62 @@ export default function JobsPage() {
     experienceFilter,
 ]);
 
+const toggleJob = (jobId) => {
+    setSelectedJobs((previous) =>
+        previous.includes(jobId)
+            ? previous.filter((id) => id !== jobId)
+            : [...previous, jobId]
+    );
+};
+
+const toggleAllJobs = () => {
+    if (selectedJobs.length === filteredJobs.length) {
+        setSelectedJobs([]);
+        return;
+    }
+
+    setSelectedJobs(
+        filteredJobs.map((job) => job.id)
+    );
+};
+
+const handleDeleteJobs = async () => {
+
+    try {
+
+        setDeleteLoading(true);
+
+        await deleteJobs(selectedJobs);
+
+        await loadJobs();
+
+        setSelectedJobs([]);
+
+        setShowDeleteModal(false);
+
+        toast.success(
+            selectedJobs.length === 1
+                ? "Job deleted successfully."
+                : `${selectedJobs.length} jobs deleted successfully.`
+        );
+
+    } catch (error) {
+
+        const apiMessage =
+            error?.response?.data?.detail;
+
+        toast.error(
+            apiMessage ||
+            "Unable to delete jobs."
+        );
+
+    } finally {
+
+        setDeleteLoading(false);
+
+    }
+
+};
 	return (
 		<section className="space-y-6">
 			<div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 via-slate-800 to-sky-900 px-6 py-6 text-white shadow-sm">
@@ -207,7 +279,42 @@ export default function JobsPage() {
     </div>
 
 </div>
+{selectedJobs.length > 0 && (
+    <div className="flex flex-col gap-4 rounded-2xl border border-sky-200 bg-sky-50 p-5 shadow-sm md:flex-row md:items-center md:justify-between">
 
+        <div>
+            <h2 className="text-lg font-semibold text-sky-800">
+                {selectedJobs.length} Job
+                {selectedJobs.length > 1 ? "s" : ""} Selected
+            </h2>
+
+            <p className="text-sm text-sky-700">
+                Delete the selected jobs.
+            </p>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+
+            <button
+                type="button"
+				onClick={() => setShowDeleteModal(true)}
+                className="rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
+            >
+                🗑 Delete Selected
+            </button>
+
+            <button
+                type="button"
+                onClick={() => setSelectedJobs([])}
+                className="rounded-xl border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+            >
+                Clear Selection
+            </button>
+
+        </div>
+
+    </div>
+)}
 			{isLoading ? (
 				<LoadingSpinner />
 			) : errorMessage ? (
@@ -225,11 +332,21 @@ export default function JobsPage() {
 			) : (
 				<JobTable
     jobs={filteredJobs}
+    selectedJobs={selectedJobs}
+    onToggleJob={toggleJob}
+    onToggleAll={toggleAllJobs}
     onViewJob={(jobId) =>
         navigate(`/jobs/${jobId}`)
     }
 />
 			)}
+			<ConfirmDeleteModal
+    open={showDeleteModal}
+    count={selectedJobs.length}
+    loading={deleteLoading}
+    onCancel={() => setShowDeleteModal(false)}
+    onConfirm={handleDeleteJobs}
+/>
 		</section>
 	);
 }
